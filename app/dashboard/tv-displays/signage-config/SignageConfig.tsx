@@ -1871,10 +1871,12 @@ function EditSlideModal({
 
 export default function SignageDisplay({
   initialSlides,
+  initialOverlay,
   masjidId,
   displayId,
 }: {
   initialSlides: SlideConfig[];
+  initialOverlay: boolean;
   masjidId: string;
   displayId?: string;
 }) {
@@ -1897,6 +1899,7 @@ export default function SignageDisplay({
   const [contentItems, setContentItems] = useState<any[]>([]);
   const [cacheBuster, setCacheBuster] = useState<Record<string, number>>({});
   const initialSlidesLoaded = useRef(false);
+  const [showIqamahOverlay, setShowIqamahOverlay] = useState(initialOverlay);
   const [isDirty, setIsDirty] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -1956,7 +1959,7 @@ export default function SignageDisplay({
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ slides }),
+          body: JSON.stringify({ slides, showIqamahOverlay }),
         }
       );
       if (!res.ok) {
@@ -2137,6 +2140,21 @@ export default function SignageDisplay({
                 <Badge className="bg-[#550C18]/10 text-[#550C18]">Unsaved changes</Badge>
               ) : (
                 <Badge className="bg-emerald-100 text-emerald-700">All changes saved</Badge>
+              )}
+              {displayId && (
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    checked={showIqamahOverlay}
+                    disabled={isSaving}
+                    onChange={(event) => {
+                      setShowIqamahOverlay(event.target.checked);
+                      setIsDirty(true);
+                    }}
+                  />
+                  Full-screen iqamah countdown
+                </label>
               )}
               {saveError && <span className="text-red-600">{saveError}</span>}
             </div>

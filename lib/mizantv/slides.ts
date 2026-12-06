@@ -25,6 +25,7 @@ type SignageSlide = {
 
 type SignageConfigShape = {
   slides?: SignageSlide[];
+  showIqamahOverlay?: boolean;
 };
 
 type SlideResponse = {
@@ -35,6 +36,7 @@ type SlideResponse = {
   };
   slides: SignageSlide[];
   version: string;
+  showIqamahOverlay?: boolean;
   generatedAt: string;
 };
 
@@ -80,11 +82,14 @@ export async function buildMasjidSlidesResponse(
 
   const signageConfigData = signageConfig?.config as SignageConfigShape | null | undefined;
 
+  const showIqamahOverlay = signageConfigData?.showIqamahOverlay !== false;
+
   if (!signageConfig || !signageConfigData?.slides) {
     return {
       masjid,
       slides: [],
-      version: createVersionHash({ masjidId, displayId, slides: [] }),
+      showIqamahOverlay,
+      version: createVersionHash({ masjidId, displayId, showIqamahOverlay, slides: [] }),
       generatedAt: new Date().toISOString(),
     };
   }
@@ -149,6 +154,7 @@ export async function buildMasjidSlidesResponse(
   const version = createVersionHash({
     masjidId,
     displayId,
+    showIqamahOverlay,
     updatedAt: signageConfig.updatedAt.toISOString(),
     slides: activeSlides.map((slide: SignageSlide) => ({
       id: slide.id,
@@ -169,6 +175,7 @@ export async function buildMasjidSlidesResponse(
     {
       masjid,
       slides: activeSlides,
+      showIqamahOverlay,
       version,
       generatedAt: new Date().toISOString(),
     },

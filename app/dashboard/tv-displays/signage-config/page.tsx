@@ -9,6 +9,7 @@ export default function SignageConfigPage() {
   const masjidId = useSearchParams().get("masjidId") || "";
   const displayId = useSearchParams().get("displayId") || "";
   const [slides, setSlides] = useState<any[]>([]);
+  const [overlay, setOverlay] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -30,7 +31,10 @@ export default function SignageConfigPage() {
         }
         return res.json();
       })
-      .then((data) => setSlides(data?.slides || []))
+      .then((data) => {
+        setSlides(data?.slides || []);
+        setOverlay(data?.showIqamahOverlay !== false);
+      })
       .catch((err: Error) => setError(err.message))
       .finally(() => setLoading(false));
   }, [masjidId, displayId]);
@@ -70,5 +74,5 @@ export default function SignageConfigPage() {
     );
   }
   
-  return <SignageDisplay initialSlides={slides} masjidId={masjidId} displayId={displayId} />;
+  return <SignageDisplay key={`${masjidId}:${displayId}`} initialOverlay={overlay} initialSlides={slides} masjidId={masjidId} displayId={displayId} />;
 }
