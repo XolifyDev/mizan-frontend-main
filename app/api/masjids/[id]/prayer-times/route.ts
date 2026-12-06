@@ -1,6 +1,7 @@
 "use server";
 
 import { getMasjidById } from "@/lib/actions/masjids";
+import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 import { prisma } from "@/lib/db";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -10,22 +11,22 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const masjid = await getMasjidById(id);
 
     const now = new Date();
-    const today = new Date(now);
-    today.setHours(0, 0, 0, 0);
-    const tomorrow = new Date(today);
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    const twoDaysAhead = new Date(today);
-    twoDaysAhead.setDate(twoDaysAhead.getDate() + 2);
-
-    const prayerTimes = await prisma.prayerTime.findFirst({
-      where: { masjidId: id, date: { gte: today, lt: tomorrow } },
-    });
-
-    // Query up to 2 days ahead so timezone offsets don't miss today's record
-    const todayIqamah = await prisma.iqamahTiming.findFirst({
-      where: { masjidId: id, changeDate: { lte: twoDaysAhead } },
-      orderBy: { changeDate: "desc" },
-    });
+    const tz = masjid?.timezone || "UTC";
+    const day = formatInTimeZone(now, tz, "yyyy-MM-dd");
+    const calendarDay = new Date(`${day}T00:00:00Z`);
+    const nextDay = new Date(calendarDay.getTime() + 86400000).toISOString().slice(0, 10);
+    const localStart = fromZonedTime(`${day}T00:00:00`, tz);
+    const localEnd = fromZonedTime(`${nextDay}T00:00:00`, tz);
+    const [prayerTimes, todayIqamah] = await Promise.all([
+      prisma.prayerTime.findFirst({
+        where: { masjidId: id, date: { in: [calendarDay, localStart] } },
+        orderBy: { date: "desc" },
+      }),
+      prisma.iqamahTiming.findFirst({
+        where: { masjidId: id, changeDate: { lt: localEnd } },
+        orderBy: { changeDate: "desc" },
+      }),
+    ]);
 
     if (!masjid) {
       return NextResponse.json({
@@ -43,7 +44,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
     // Convert a "05:50am" / "5:50 AM" / "17:50" string to a UTC ISO datetime,
     // interpreting the time in the masjid's local timezone.
-    function iqamahStringToUTC(timeStr: string, tz: string): string | null {
+    function iqamahStringToUTC(timeStr: string, tz: string, date = day): string | null {
       if (!timeStr || typeof timeStr !== 'string') return null;
       const match = timeStr.trim().match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*([aApP][mM])?$/);
       if (!match) return null;
@@ -53,30 +54,16 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       if (period === 'pm' && hour < 12) hour += 12;
       if (period === 'am' && hour === 12) hour = 0;
 
-      // Get today's date string in the masjid timezone (YYYY-MM-DD)
-      const todayStr = new Intl.DateTimeFormat('sv', { timeZone: tz }).format(now);
-
-      // Construct a naïve UTC timestamp (hour:minute treated as UTC)
-      const naiveUTC = new Date(
-        `${todayStr}T${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:00Z`
-      );
-
-      // Find what local time naiveUTC shows in the masjid timezone
-      const parts = new Intl.DateTimeFormat('en-US', {
-        timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false,
-      }).formatToParts(naiveUTC);
-      const shownHour = parseInt(parts.find(p => p.type === 'hour')?.value ?? '0', 10);
-      const shownMin  = parseInt(parts.find(p => p.type === 'minute')?.value ?? '0', 10);
-
-      // Adjust so that naiveUTC maps to the correct UTC moment for the local time
-      const diffMs = ((hour - shownHour) * 60 + (minute - shownMin)) * 60_000;
-      return new Date(naiveUTC.getTime() + diffMs).toISOString();
+      if (hour > 23 || minute > 59) return null;
+      return fromZonedTime(
+        `${date}T${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}:00`,
+        tz
+      ).toISOString();
     }
 
     let finalPrayerTimes: any = prayerTimes;
 
     if (prayerTimes && todayIqamah) {
-      const tz = (masjid as any)?.timezone || 'UTC';
       const conv = (s: string) => iqamahStringToUTC(s, tz);
       finalPrayerTimes = {
         ...prayerTimes,
@@ -91,7 +78,19 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       };
     }
 
-    return NextResponse.json({ masjid, prayerTimes: finalPrayerTimes });
+    const nextPrayers = await prisma.prayerTime.findFirst({
+      where: { masjidId: id, date: { in: [new Date(`${nextDay}T00:00:00Z`), localEnd] } },
+      orderBy: { date: "desc" },
+    });
+    const nextSchedule = await prisma.iqamahTiming.findFirst({
+      where: { masjidId: id, changeDate: { lte: localEnd } },
+      orderBy: { changeDate: "desc" },
+    });
+    const nextFajrIqamah = nextPrayers
+      ? (nextSchedule && iqamahStringToUTC(nextSchedule.fajr, tz, nextDay))
+        || nextPrayers.iqamahFajr || nextPrayers.fajr
+      : null;
+    return NextResponse.json({ masjid, prayerTimes: finalPrayerTimes && { ...finalPrayerTimes, nextFajrIqamah } });
   } catch (error) {
     console.error('Error fetching prayer times:', error);
     return NextResponse.json({ error: 'Failed to fetch prayer times' }, { status: 500 });
