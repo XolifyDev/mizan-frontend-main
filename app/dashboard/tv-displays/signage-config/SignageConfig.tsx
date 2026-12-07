@@ -1874,12 +1874,14 @@ export default function SignageDisplay({
   initialSlides,
   initialOverlay,
   initialHold,
+  initialLead,
   masjidId,
   displayId,
 }: {
   initialSlides: SlideConfig[];
   initialOverlay: boolean;
   initialHold: number;
+  initialLead: number;
   masjidId: string;
   displayId?: string;
 }) {
@@ -1902,6 +1904,8 @@ export default function SignageDisplay({
   const [contentItems, setContentItems] = useState<any[]>([]);
   const [cacheBuster, setCacheBuster] = useState<Record<string, number>>({});
   const initialSlidesLoaded = useRef(false);
+  const [iqamahLeadSeconds, setIqamahLeadSeconds] = useState(initialLead);
+  const validLead = Number.isInteger(iqamahLeadSeconds) && iqamahLeadSeconds >= 1 && iqamahLeadSeconds <= 1800;
   const [iqamahHoldSeconds, setIqamahHoldSeconds] = useState(initialHold);
   const validHold = Number.isInteger(iqamahHoldSeconds) && iqamahHoldSeconds >= 0 && iqamahHoldSeconds <= 1800;
   const [showIqamahOverlay, setShowIqamahOverlay] = useState(initialOverlay);
@@ -1955,7 +1959,7 @@ export default function SignageDisplay({
   );
 
   const handleSave = async () => {
-    if (!masjidId || !validHold) return;
+    if (!masjidId || !validHold || !validLead) return;
     setIsSaving(true);
     setSaveError(null);
     try {
@@ -1964,7 +1968,7 @@ export default function SignageDisplay({
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ slides, showIqamahOverlay, iqamahHoldSeconds }),
+          body: JSON.stringify({ slides, showIqamahOverlay, iqamahHoldSeconds, iqamahLeadSeconds }),
         }
       );
       if (!res.ok) {
@@ -2153,7 +2157,7 @@ export default function SignageDisplay({
             <Button
               variant="default"
               onClick={handleSave}
-              disabled={!isDirty || isSaving || !validHold}
+              disabled={!isDirty || isSaving || !validHold || !validLead}
               className="bg-[#550C18] text-white hover:bg-[#78001A]"
             >
               {isSaving ? (
@@ -2315,7 +2319,7 @@ export default function SignageDisplay({
                 Full-screen iqamah countdown
               </label>
               <p id="iqamah-overlay-description" className="mt-1 text-sm text-gray-600">
-                Show the countdown over the slides during the final minute before iqamah.
+                Show the countdown over the slides before iqamah.
               </p>
             </div>
             <div className="flex items-center gap-3">
@@ -2334,6 +2338,20 @@ export default function SignageDisplay({
                 }}
               />
             </div>
+            <label className="flex w-full flex-wrap items-center gap-3 border-t border-[#550C18]/15 pt-3 text-sm">
+              Countdown before iqamah (seconds)
+              <input type="number" min={1} max={1800} step={1}
+                aria-invalid={!validLead}
+                className="w-24 rounded-md border bg-background px-2 py-1"
+                value={Number.isNaN(iqamahLeadSeconds) ? "" : iqamahLeadSeconds}
+                disabled={isSaving}
+                onChange={(event) => {
+                  setIqamahLeadSeconds(event.target.valueAsNumber);
+                  setIsDirty(true);
+                }}
+              />
+              <span className="text-muted-foreground">120 seconds starts the countdown 2 minutes early. Enter 1 to 1,800.</span>
+            </label>
             <label className="flex w-full flex-wrap items-center gap-3 border-t border-[#550C18]/15 pt-3 text-sm">
               Salah screen duration (seconds)
               <input type="number" min={0} max={1800} step={1}
