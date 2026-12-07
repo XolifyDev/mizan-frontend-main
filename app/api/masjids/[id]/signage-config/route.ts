@@ -51,6 +51,10 @@ export async function POST(
     }
 
     const body = await req.json();
+    const hold = body?.iqamahHoldSeconds;
+    if (hold !== undefined && (!Number.isInteger(hold) || hold < 0 || hold > 1800)) {
+      return NextResponse.json({ error: "Salah screen duration must be 0 to 1800 seconds." }, { status: 400 });
+    }
     const config = body;
     const signageConfig = await prisma.signageConfig.upsert({
       where: { 

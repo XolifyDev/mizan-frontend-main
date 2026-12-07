@@ -36,6 +36,7 @@ import {
   DialogFooter,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import {
   Popover,
@@ -1872,11 +1873,13 @@ function EditSlideModal({
 export default function SignageDisplay({
   initialSlides,
   initialOverlay,
+  initialHold,
   masjidId,
   displayId,
 }: {
   initialSlides: SlideConfig[];
   initialOverlay: boolean;
+  initialHold: number;
   masjidId: string;
   displayId?: string;
 }) {
@@ -1899,6 +1902,8 @@ export default function SignageDisplay({
   const [contentItems, setContentItems] = useState<any[]>([]);
   const [cacheBuster, setCacheBuster] = useState<Record<string, number>>({});
   const initialSlidesLoaded = useRef(false);
+  const [iqamahHoldSeconds, setIqamahHoldSeconds] = useState(initialHold);
+  const validHold = Number.isInteger(iqamahHoldSeconds) && iqamahHoldSeconds >= 0 && iqamahHoldSeconds <= 1800;
   const [showIqamahOverlay, setShowIqamahOverlay] = useState(initialOverlay);
   const [isDirty, setIsDirty] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -1950,7 +1955,7 @@ export default function SignageDisplay({
   );
 
   const handleSave = async () => {
-    if (!masjidId) return;
+    if (!masjidId || !validHold) return;
     setIsSaving(true);
     setSaveError(null);
     try {
@@ -1959,7 +1964,7 @@ export default function SignageDisplay({
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ slides, showIqamahOverlay }),
+          body: JSON.stringify({ slides, showIqamahOverlay, iqamahHoldSeconds }),
         }
       );
       if (!res.ok) {
@@ -2141,21 +2146,6 @@ export default function SignageDisplay({
               ) : (
                 <Badge className="bg-emerald-100 text-emerald-700">All changes saved</Badge>
               )}
-              {displayId && (
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    role="switch"
-                    checked={showIqamahOverlay}
-                    disabled={isSaving}
-                    onChange={(event) => {
-                      setShowIqamahOverlay(event.target.checked);
-                      setIsDirty(true);
-                    }}
-                  />
-                  Full-screen iqamah countdown
-                </label>
-              )}
               {saveError && <span className="text-red-600">{saveError}</span>}
             </div>
           </div>
@@ -2163,7 +2153,7 @@ export default function SignageDisplay({
             <Button
               variant="default"
               onClick={handleSave}
-              disabled={!isDirty || isSaving}
+              disabled={!isDirty || isSaving || !validHold}
               className="bg-[#550C18] text-white hover:bg-[#78001A]"
             >
               {isSaving ? (
@@ -2318,6 +2308,48 @@ export default function SignageDisplay({
             </Popover>
           </div>
         </div>
+        {displayId && (
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-[#550C18]/20 border-l-4 border-l-[#550C18] bg-[#550C18]/5 px-4 py-4 sm:px-5">
+            <div className="min-w-0">
+              <label htmlFor="iqamah-overlay" className="cursor-pointer font-semibold text-[#550C18]">
+                Full-screen iqamah countdown
+              </label>
+              <p id="iqamah-overlay-description" className="mt-1 text-sm text-gray-600">
+                Show the countdown over the slides during the final minute before iqamah.
+              </p>
+            </div>
+            <div className="flex items-center gap-3">
+              <span aria-hidden="true" className="min-w-7 text-right text-sm font-semibold text-[#550C18]">
+                {showIqamahOverlay ? "On" : "Off"}
+              </span>
+              <Switch
+                id="iqamah-overlay"
+                aria-describedby="iqamah-overlay-description"
+                checked={showIqamahOverlay}
+                disabled={isSaving}
+                className="data-[state=checked]:bg-[#550C18] data-[state=unchecked]:bg-gray-500"
+                onCheckedChange={(checked) => {
+                  setShowIqamahOverlay(checked);
+                  setIsDirty(true);
+                }}
+              />
+            </div>
+            <label className="flex w-full flex-wrap items-center gap-3 border-t border-[#550C18]/15 pt-3 text-sm">
+              Salah screen duration (seconds)
+              <input type="number" min={0} max={1800} step={1}
+                aria-invalid={!validHold}
+                className="w-24 rounded-md border bg-background px-2 py-1"
+                value={Number.isNaN(iqamahHoldSeconds) ? "" : iqamahHoldSeconds}
+                disabled={isSaving}
+                onChange={(event) => {
+                  setIqamahHoldSeconds(event.target.valueAsNumber);
+                  setIsDirty(true);
+                }}
+              />
+              <span className="text-muted-foreground">0 skips the hold. Maximum 1,800 seconds.</span>
+            </label>
+          </div>
+        )}
         {/* Slide allowance. Only shown when the plan actually caps slides, so
             Pro masjids see no chrome for a limit they don't have. */}
         {Number.isFinite(slideLimit(plan)) && (
