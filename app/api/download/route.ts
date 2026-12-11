@@ -1,6 +1,9 @@
 const apkUrl =
-  "https://expo.dev/artifacts/eas/sGGtSlhV7eovqforCe8ebz3YjKHV7lE_Qq5f_aw_p-Q.apk";
+  "https://github.com/XolifyDev/mizantv-downloads/releases/latest/download/MizanTV.apk";
 
 export function GET() {
-  return Response.redirect(apkUrl, 307);
+  return new Response(null, {
+    status: 307,
+    headers: { Location: apkUrl, "Cache-Control": "no-store" },
+  });
 }
