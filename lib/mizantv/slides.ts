@@ -1,3 +1,5 @@
+import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
+import { isContentScheduled } from "./content-schedule";
 import crypto from "node:crypto";
 import { prisma } from "@/lib/db";
 import { downgradeSlidesForPlan } from "@/lib/plan-slides";
@@ -52,21 +54,23 @@ export async function buildMasjidSlidesResponse(
   masjidId: string,
   displayId?: string | null
 ): Promise<SlideResponse | null> {
-  const masjid = await prisma.masjid.findUnique({
+  const masjidRecord = await prisma.masjid.findUnique({
     where: { id: masjidId },
     select: {
       id: true,
       name: true,
       logo: true,
+      timezone: true,
     },
   });
 
-  if (!masjid) {
+  if (!masjidRecord) {
     return null;
   }
 
   // Read the plan separately and defensively: getMasjidPlan short-circuits to
   // PRO when gating is off, so this query never runs before billing is live.
+  const { timezone: masjidTimezone, ...masjid } = masjidRecord;
   const plan = await getMasjidPlan(masjidId);
 
   let signageConfig;
@@ -134,6 +138,25 @@ export async function buildMasjidSlidesResponse(
   );
 
   const now = new Date();
+  const timezone = masjidTimezone || "UTC";
+  const today = new Date(`${formatInTimeZone(now, timezone, "yyyy-MM-dd")}T00:00:00Z`);
+  const days = [-1, 0, 1].map((offset) => new Date(today.getTime() + offset * 86400000));
+  const needsPrayerAnchors = slidesWithLatestContent.some(({ content }) =>
+    content && "timeType" in content && typeof content.timeType === "string"
+      && content.timeType.trim().toLowerCase() !== "fixed"
+  );
+  const timings = await Promise.all(days.map(async (date) => {
+    const day = date.toISOString().slice(0, 10);
+    const localStart = fromZonedTime(`${day}T00:00:00`, timezone);
+    const nextDay = new Date(date.getTime() + 86400000).toISOString().slice(0, 10);
+    const localEnd = fromZonedTime(`${nextDay}T00:00:00`, timezone);
+    if (!needsPrayerAnchors) return { day, prayers: null, iqamah: null };
+    const [prayers, iqamah] = await Promise.all([
+      prisma.prayerTime.findFirst({ where: { masjidId, date: { in: [date, localStart] } }, orderBy: { date: "desc" } }),
+      prisma.iqamahTiming.findFirst({ where: { masjidId, changeDate: { lt: localEnd } }, orderBy: { changeDate: "desc" } }),
+    ]);
+    return { day, prayers, iqamah };
+  }));
   const activeSlides = slidesWithLatestContent.filter((slide: SignageSlide) => {
     if (slide.type === "custom") return true;
 
@@ -149,10 +172,11 @@ export async function buildMasjidSlidesResponse(
       if (slide.content.active !== true) return false;
       const startDate = slide.content.startDate ? new Date(slide.content.startDate as string) : null;
       const endDate = slide.content.endDate ? new Date(slide.content.endDate as string) : null;
-      // Only enforce date bounds if both are set — a missing endDate means "show indefinitely"
-      const afterStart = !startDate || now >= startDate;
-      const beforeEnd = !endDate || now <= endDate;
-      return afterStart && beforeEnd;
+      // The content editor saves calendar dates, not exact instants.
+      const day = formatInTimeZone(now, timezone, "yyyy-MM-dd");
+      const afterStart = !startDate || day >= startDate.toISOString().slice(0, 10);
+      const beforeEnd = !endDate || day <= endDate.toISOString().slice(0, 10);
+      return afterStart && beforeEnd && isContentScheduled(slide.content, now, timezone, timings);
     }
 
     // Slides with no content record (inline slides) always show

@@ -1,4 +1,5 @@
 "use client";
+import { validateContentSchedule } from "@/lib/mizantv/content-schedule";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import * as z from "zod";
@@ -60,7 +61,7 @@ export default function EditVideoForm({ id }: { id: string }) {
   const router = useRouter();
 
   const form = useForm<FormValues>({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(schema.superRefine(validateContentSchedule)),
     defaultValues: {
       title: "",
       description: "",
@@ -80,6 +81,7 @@ export default function EditVideoForm({ id }: { id: string }) {
       active: true,
     },
   });
+  const prayerRelative = Boolean(form.watch("timeType") && form.watch("timeType") !== "Fixed");
 
   useEffect(() => {
     getContentById(id).then((content) => {
@@ -321,10 +323,10 @@ export default function EditVideoForm({ id }: { id: string }) {
               </FormItem>
             )} />
             <FormField control={form.control} name="startTime" render={({ field }) => (
-              <FormItem><FormLabel>Start Time</FormLabel><FormControl><Input type="time" {...field} /></FormControl><FormMessage /></FormItem>
+              <FormItem><FormLabel>{prayerRelative ? "Start after (minutes)" : "Start Time"}</FormLabel><FormControl><Input type={prayerRelative ? "number" : "time"} step={prayerRelative ? 1 : undefined} {...field} value={prayerRelative && String(field.value ?? "").includes(":") ? "" : field.value} /></FormControl><FormMessage /></FormItem>
             )} />
             <FormField control={form.control} name="endTime" render={({ field }) => (
-              <FormItem><FormLabel>End Time</FormLabel><FormControl><Input type="time" {...field} /></FormControl><FormMessage /></FormItem>
+              <FormItem><FormLabel>{prayerRelative ? "End after (minutes)" : "End Time"}</FormLabel><FormControl><Input type={prayerRelative ? "number" : "time"} step={prayerRelative ? 1 : undefined} {...field} value={prayerRelative && String(field.value ?? "").includes(":") ? "" : field.value} /></FormControl><FormMessage /></FormItem>
             )} />
           </div>
           <FormField control={form.control} name="duration" render={({ field }) => (

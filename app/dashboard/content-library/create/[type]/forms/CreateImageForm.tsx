@@ -1,4 +1,5 @@
 "use client";
+import { validateContentSchedule } from "@/lib/mizantv/content-schedule";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import * as z from "zod";
@@ -79,7 +80,7 @@ type FormValues = z.infer<typeof schema>;
 
 export default function CreateImageForm() {
   const form = useForm<FormValues>({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(schema.superRefine(validateContentSchedule)),
     defaultValues: {
       title: "",
       description: "",
@@ -97,6 +98,7 @@ export default function CreateImageForm() {
       status: "Active",
     },
   });
+  const prayerRelative = Boolean(form.watch("timeType") && form.watch("timeType") !== "Fixed");
   const searchParams = useSearchParams();
   const masjidId = searchParams.get("masjidId") || "";
   const router = useRouter();
@@ -404,9 +406,9 @@ export default function CreateImageForm() {
               name="startTime"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Start Time</FormLabel>
+                  <FormLabel>{prayerRelative ? "Start after (minutes)" : "Start Time"}</FormLabel>
                   <FormControl>
-                    <Input type="time" {...field} />
+                    <Input type={prayerRelative ? "number" : "time"} step={prayerRelative ? 1 : undefined} {...field} value={prayerRelative && String(field.value ?? "").includes(":") ? "" : field.value} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -417,9 +419,9 @@ export default function CreateImageForm() {
               name="endTime"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>End Time</FormLabel>
+                  <FormLabel>{prayerRelative ? "End after (minutes)" : "End Time"}</FormLabel>
                   <FormControl>
-                    <Input type="time" {...field} />
+                    <Input type={prayerRelative ? "number" : "time"} step={prayerRelative ? 1 : undefined} {...field} value={prayerRelative && String(field.value ?? "").includes(":") ? "" : field.value} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
