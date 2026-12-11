@@ -22,6 +22,13 @@ export function isContentScheduled(
 ) {
   const type = String(content.timeType || "Fixed").toLowerCase().trim();
   const weekday = String(content.dayType || "Daily").toLowerCase();
+  const dateKey = (value: unknown) => {
+    if (value instanceof Date && Number.isFinite(value.getTime())) return value.toISOString().slice(0, 10);
+    return typeof value === "string" ? /^\d{4}-\d{2}-\d{2}/.exec(value)?.[0] : undefined;
+  };
+  const startDate = dateKey(content.startDate);
+  const endDate = dateKey(content.endDate);
+  const withinDates = (day: string) => (!startDate || day >= startDate) && (!endDate || day <= endDate);
   const matchesDay = (date: Date) => weekday === "daily" || weekday === "all"
     || formatInTimeZone(date, timezone, "EEEE").toLowerCase() === weekday;
   const atMinute = (day: string, minute: number) => fromZonedTime(
@@ -31,11 +38,11 @@ export function isContentScheduled(
   if (type === "fixed") {
     const start = clockMinutes(content.startTime);
     const end = clockMinutes(content.endTime);
-    if (start === null || end === null || start === end) return matchesDay(now);
+    if (start === null || end === null || start === end) return withinDates(formatInTimeZone(now, timezone, "yyyy-MM-dd")) && matchesDay(now);
     return timings.some(({ day }, index) => {
       const begins = atMinute(day, start);
       const endDay = end < start ? timings[index + 1]?.day : day;
-      return endDay && matchesDay(begins) && now >= begins && now < atMinute(endDay, end);
+      return endDay && withinDates(day) && matchesDay(begins) && now >= begins && now < atMinute(endDay, end);
     });
   }
 
@@ -49,7 +56,7 @@ export function isContentScheduled(
   const names = type.startsWith("every ") ? prayers : [type.split(" ")[1]?.replace("dhuhur", "dhuhr")];
   return timings.some(({ day, prayers: daily, iqamah: schedule }) => {
     const localDay = atMinute(day, 720);
-    if (!matchesDay(localDay) || (jumuah && formatInTimeZone(localDay, timezone, "EEEE") !== "Friday")) return false;
+    if (!withinDates(day) || !matchesDay(localDay) || (jumuah && formatInTimeZone(localDay, timezone, "EEEE") !== "Friday")) return false;
     const keys = jumuah ? [slots[Number(jumuah[1]) - 1]] : names.filter((name) => prayers.includes(name));
     return keys.some((key) => {
       const minutes = jumuah || iqamah ? clockMinutes(schedule?.[key]) : null;

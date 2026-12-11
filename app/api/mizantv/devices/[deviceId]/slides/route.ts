@@ -38,7 +38,7 @@ export async function GET(
     const signageSlides = await buildMasjidSlidesResponse(masjidId, deviceId);
 
     const slides =
-      signageSlides && signageSlides.slides.length > 0
+      signageSlides?.hasSignagePlaylist
         ? signageSlides.slides
         : (() => {
             const deviceContent = [];

@@ -44,6 +44,7 @@ type SlideResponse = {
   iqamahHoldSeconds?: number;
   iqamahLeadSeconds?: number;
   generatedAt: string;
+  hasSignagePlaylist: boolean;
 };
 
 function createVersionHash(payload: unknown) {
@@ -98,6 +99,7 @@ export async function buildMasjidSlidesResponse(
     return {
       masjid,
       slides: [],
+      hasSignagePlaylist: false,
       showIqamahOverlay,
       iqamahHoldSeconds,
       iqamahLeadSeconds,
@@ -170,13 +172,7 @@ export async function buildMasjidSlidesResponse(
 
     if (slide.content) {
       if (slide.content.active !== true) return false;
-      const startDate = slide.content.startDate ? new Date(slide.content.startDate as string) : null;
-      const endDate = slide.content.endDate ? new Date(slide.content.endDate as string) : null;
-      // The content editor saves calendar dates, not exact instants.
-      const day = formatInTimeZone(now, timezone, "yyyy-MM-dd");
-      const afterStart = !startDate || day >= startDate.toISOString().slice(0, 10);
-      const beforeEnd = !endDate || day <= endDate.toISOString().slice(0, 10);
-      return afterStart && beforeEnd && isContentScheduled(slide.content, now, timezone, timings);
+      return isContentScheduled(slide.content, now, timezone, timings);
     }
 
     // Slides with no content record (inline slides) always show
@@ -209,6 +205,7 @@ export async function buildMasjidSlidesResponse(
     {
       masjid,
       slides: activeSlides,
+      hasSignagePlaylist: true,
       showIqamahOverlay,
       iqamahHoldSeconds,
       iqamahLeadSeconds,
