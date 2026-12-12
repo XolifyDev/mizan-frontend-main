@@ -27,6 +27,9 @@ export async function GET(
         where: { masjidId: id, displayId: null },
       });
     }
+    if (!signageConfig && searchParams.get("requireSaved") === "1") {
+      return NextResponse.json({ error: "This display has no saved signage settings to copy." }, { status: 404 });
+    }
     return NextResponse.json(signageConfig?.config || { slides: [] });
   } catch {
     return NextResponse.json(

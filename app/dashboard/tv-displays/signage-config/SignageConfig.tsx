@@ -1913,6 +1913,35 @@ export default function SignageDisplay({
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
+  const [copyMenuOpen, setCopyMenuOpen] = useState(false);
+  const [copyingDisplay, setCopyingDisplay] = useState<string | null>(null);
+  const [copyError, setCopyError] = useState<string | null>(null);
+
+  const copyDisplaySettings = async (sourceId: string) => {
+    if (copyingDisplay || isSaving) return;
+    setCopyingDisplay(sourceId);
+    setCopyError(null);
+    try {
+      const query = new URLSearchParams({ displayId: sourceId, requireSaved: "1" });
+      const res = await fetch(`/api/masjids/${masjidId}/signage-config?${query}`, { cache: "no-store" });
+      const config = await res.json();
+      if (!res.ok) throw new Error(config?.error || "Failed to copy signage settings.");
+      if (!Array.isArray(config?.slides)) throw new Error("The saved signage settings are invalid.");
+      setSlides(config.slides);
+      setSelectedIndex(0);
+      setIqamahLeadSeconds(config.iqamahLeadSeconds ?? 60);
+      setIqamahHoldSeconds(config.iqamahHoldSeconds ?? 3);
+      setShowIqamahOverlay(config.showIqamahOverlay !== false);
+      setSaveError(null);
+      setIsDirty(true);
+      setCopyMenuOpen(false);
+    } catch (err) {
+      setCopyError(err instanceof Error ? err.message : "Failed to copy signage settings.");
+    } finally {
+      setCopyingDisplay(null);
+    }
+  };
+
   const fetchMasjid = async () => {
     const masjid = await getMasjidById(masjidId);
     setMasjid(masjid);
@@ -2172,7 +2201,7 @@ export default function SignageDisplay({
                 </>
               )}
             </Button>
-            <Popover>
+            <Popover open={copyMenuOpen} onOpenChange={(open) => { if (!copyingDisplay) setCopyMenuOpen(open); }}>
               <PopoverTrigger asChild>
                 <Button variant="outline" className="flex items-center gap-2">
                   <Settings className="w-4 h-4" />
@@ -2221,7 +2250,7 @@ export default function SignageDisplay({
                       </DialogContent>
                     </Dialog>
                     {displays?.filter((display) => display.id !== displayId)?.map((display) => (
-                      <Dialog key={display.id}>
+                      <Dialog key={display.id} onOpenChange={(open) => { if (open) setCopyError(null); }}>
                         <DialogTrigger asChild>
                           <Button
                             key={display.id}
@@ -2235,21 +2264,18 @@ export default function SignageDisplay({
                           <DialogHeader>
                             <DialogTitle>Are you sure?</DialogTitle>
                           </DialogHeader>
-                          <p>This will overwrite your current slides configuration. This action cannot be undone.</p>
+                          <p>This replaces the slides and prayer overlay settings in your draft. Click Save Changes to apply them to this display.</p>
+                          {copyError && <p role="alert" className="text-sm text-red-600">{copyError}</p>}
                           <DialogFooter>
                             <DialogClose asChild>
                               <Button variant="outline">Cancel</Button>
                             </DialogClose>
                             <Button
                               variant="default"
-                              onClick={() => {
-                                if (display.config?.slides) {
-                                  setSlides(display.config.slides);
-                                  setIsDirty(true);
-                                }
-                              }}
+                              disabled={Boolean(copyingDisplay) || isSaving}
+                              onClick={() => void copyDisplaySettings(display.id)}
                             >
-                              Copy Settings
+                              {copyingDisplay === display.id ? "Copying..." : "Copy Settings"}
                             </Button>
                           </DialogFooter>
                         </DialogContent>
