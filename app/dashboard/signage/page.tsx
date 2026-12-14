@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   ArrowUpRight,
+  ChevronDown,
   EyeOff,
   FileIcon,
   FileText,
@@ -24,6 +25,7 @@ import {
   WifiOff,
 } from "lucide-react";
 
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -685,16 +687,24 @@ export default function SignagePage() {
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       {display.canManageUpdatePilot && display.platform?.toLowerCase() === "android" && (
-                        <>
-                          <Button variant="outline" size="sm" disabled={updateBusy} onClick={() => void manageUpdate(display.id, "enroll")}>
-                            Enroll Device Manager
-                          </Button>
-                          {latestBuild !== null && (
-                            <Button variant="outline" size="sm" disabled={updateBusy} onClick={() => void manageUpdate(display.id, "approve")}>
-                              Approve build {latestBuild}
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="outline" size="sm" disabled={updateBusy}>
+                              Developer <ChevronDown aria-hidden="true" className="ml-1 h-4 w-4" />
                             </Button>
-                          )}
-                        </>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem onSelect={() => void manageUpdate(display.id, "enroll")}>
+                              Enroll Device Manager
+                            </DropdownMenuItem>
+                            {latestBuild !== null && /^\d+$/.test(display.buildNumber ?? "") &&
+                              Number(display.buildNumber) < latestBuild && (
+                              <DropdownMenuItem onSelect={() => void manageUpdate(display.id, "approve")}>
+                                Update Device
+                              </DropdownMenuItem>
+                            )}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       )}
                       <Link
                         href={`/dashboard/tv-displays/signage-config?masjidId=${masjidId}&displayId=${display.id}`}

@@ -33,6 +33,7 @@ export async function getAllTVDisplays(masjidId: string) {
         status: true,
         platform: true,
         buildNumber: true,
+        updateEnrollment: { select: { installedBuild: true } },
         config: true,
         assignedContentId: true,
         masjidId: true,
@@ -45,8 +46,11 @@ export async function getAllTVDisplays(masjidId: string) {
       },
     });
     const user = await getUser();
-    return displays.map((display) => ({
+    return displays.map(({ updateEnrollment, ...display }) => ({
       ...display,
+      buildNumber: updateEnrollment?.installedBuild == null
+        ? display.buildNumber
+        : String(updateEnrollment.installedBuild),
       canManageUpdatePilot: Boolean(user && canManageUpdatePilot(user.id, display.id)),
     }));
   } catch (error) {
