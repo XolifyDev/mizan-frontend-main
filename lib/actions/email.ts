@@ -22,7 +22,7 @@ export async function sendMasjidInvite({
   supportEmail?: string;
   token?: string;
 }) {
-  await resend.emails.send({
+  const { data, error } = await resend.emails.send({
     from: process.env.EMAIL_FROM as string,
     to,
     subject: `You're invited to ${masjidName} on Mizan!`,
@@ -35,4 +35,5 @@ export async function sendMasjidInvite({
       token,
     }),
   });
+  return !error && Boolean(data?.id);
 }

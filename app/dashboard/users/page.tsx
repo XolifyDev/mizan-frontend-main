@@ -91,13 +91,16 @@ type MasjidUser = {
 
 type PendingInvite = {
   id: string;
-  token: string;
+  createdAt: Date | string;
   expiresAt: Date | string;
   status: string;
-  invitedBy: {
-    name: string;
-  };
+  user: { email: string };
 };
+
+const inviteDate = new Intl.DateTimeFormat("en-US", {
+  month: "short", day: "numeric", year: "numeric",
+  hour: "numeric", minute: "2-digit", timeZoneName: "short",
+});
 
 // Per-masjid role presentation. The legacy global-role maps below are kept for
 // members who predate MasjidMember and still resolve to the old strings.
@@ -159,7 +162,7 @@ export default function UsersPage() {
     const users = await getUsersByMasjid(masjidId, session.user.id);
     setUsers(users as MasjidUser[]);
     const pendingInvites = await getPendingInvites(masjidId);
-    setPendingInvites(pendingInvites as PendingInvite[]);
+    setPendingInvites(pendingInvites);
   }, [masjidId, session?.user?.id]);
 
   useEffect(() => {
@@ -340,23 +343,23 @@ export default function UsersPage() {
 
                     return (
                       <div
-                        key={invite.token}
+                        key={invite.id}
                         className={cn(
                           "rounded-lg border p-4",
                           isDisabled ? "bg-gray-100 opacity-50" : "border-[#550C18]/40"
                         )}
                       >
-                        <div className="flex items-center justify-between">
-                          <div>
-                            <p className="font-medium">{invite.invitedBy.name}</p>
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="min-w-0 space-y-1">
+                            <p className="break-all font-medium">{invite.user.email}</p>
                             <p className="text-sm text-gray-500">
-                              {isExpired ? "Expired" : isDeclined ? "Declined" : "Pending"}
+                              Invited {inviteDate.format(new Date(invite.createdAt))}
+                            </p>
+                            <p className="text-sm text-gray-500">
+                              {isExpired ? "Expired" : "Expires"} {inviteDate.format(new Date(invite.expiresAt))}
                             </p>
                           </div>
-                          <div className="flex flex-col gap-3">
-                            <p className="text-sm text-gray-500">
-                              Expires: {new Date(invite.expiresAt).toLocaleDateString()}
-                            </p>
+                          <div className="shrink-0">
                             <Button
                               variant="outline"
                               size="icon"

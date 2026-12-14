@@ -207,7 +207,7 @@ export async function inviteUserToMasjid(
       expiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24),
     }
   });
-  await sendMasjidInvite({
+  const sent = await sendMasjidInvite({
     to: invitedTo.email,
     userName: invitedTo.name,
     masjidName: masjid.name,
@@ -216,6 +216,10 @@ export async function inviteUserToMasjid(
     supportEmail: process.env.SUPPORT_EMAIL,
     token: invite.token,
   });
+  if (!sent) {
+    await prisma.masjidInvite.deleteMany({ where: { id: invite.id, status: "pending" } });
+    return { error: true, message: "Could not send the invitation email. Please try again." };
+  }
   return {
     error: false,
     message: "User invited successfully!",
@@ -228,8 +232,12 @@ export async function getPendingInvites(masjidId: string) {
       masjidId,
       status: "pending",
     },
-    include: {
-      invitedBy: true,
+    select: {
+      id: true,
+      status: true,
+      createdAt: true,
+      expiresAt: true,
+      user: { select: { email: true } },
     }
   });
   return invites;
