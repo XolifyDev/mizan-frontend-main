@@ -90,7 +90,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       ? (nextSchedule && iqamahStringToUTC(nextSchedule.fajr, tz, nextDay))
         || nextPrayers.iqamahFajr || nextPrayers.fajr
       : null;
-    return NextResponse.json({ masjid, prayerTimes: finalPrayerTimes && { ...finalPrayerTimes, nextFajrIqamah } });
+    return NextResponse.json({ masjid, prayerTimes: finalPrayerTimes && { ...finalPrayerTimes, nextFajrIqamah, nextFajrAdhan: nextPrayers?.fajr ?? null } });
   } catch (error) {
     console.error('Error fetching prayer times:', error);
     return NextResponse.json({ error: 'Failed to fetch prayer times' }, { status: 500 });

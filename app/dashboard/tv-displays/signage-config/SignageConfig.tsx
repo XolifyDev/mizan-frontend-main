@@ -2113,6 +2113,8 @@ export default function SignageDisplay({
           accent: theme.colors.accent,
           background: theme.colors.background,
           text: theme.colors.text,
+          card: theme.colors.surface,
+          border: theme.colors.border,
           font: theme.fonts.heading,
           fontHeading: theme.fonts.heading,
           fontBody: theme.fonts.body,
