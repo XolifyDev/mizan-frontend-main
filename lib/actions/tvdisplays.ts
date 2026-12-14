@@ -29,6 +29,8 @@ export async function getAllTVDisplays(masjidId: string) {
         lastSeen: true,
         ipAddress: true,
         status: true,
+        platform: true,
+        buildNumber: true,
         config: true,
         assignedContentId: true,
         masjidId: true,

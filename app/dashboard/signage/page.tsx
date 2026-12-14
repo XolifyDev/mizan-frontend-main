@@ -106,6 +106,7 @@ type AnnouncementItem = {
 type SignageDisplay = TVDisplay & {
   assignedContentId?: string | null;
   platform?: string | null;
+  buildNumber?: string | null;
   config?: Record<string, unknown> | null;
   lastSeen?: string | Date | null;
   location?: string | null;
@@ -185,6 +186,20 @@ export default function SignagePage() {
   const masjidId = useSearchParams().get("masjidId") || "";
 
   const [displays, setDisplays] = useState<SignageDisplay[]>([]);
+  const [latestBuild, setLatestBuild] = useState<number | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/download/version", { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) return;
+        const { buildNumber } = await response.json();
+        if (Number.isSafeInteger(buildNumber) && !controller.signal.aborted) setLatestBuild(buildNumber);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
+
   const [templates, setTemplates] = useState<Content[]>([]);
   const [contentItems, setContentItems] = useState<ContentItem[]>([]);
   const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
@@ -611,6 +626,20 @@ export default function SignagePage() {
                         <p className="text-sm text-[#3A3A3A]/70">
                           Location: {display.location || "Not set"}
                         </p>
+                        {display.platform?.toLowerCase() === "android" && (
+                          <p className="text-xs text-[#3A3A3A]/70">
+                            {/^\d+$/.test(display.buildNumber ?? "") ? `Last reported build: ${display.buildNumber}` : "Installed build not reported"}
+                            {latestBuild !== null && /^\d+$/.test(display.buildNumber ?? "") &&
+                              Number(display.buildNumber) < latestBuild && (
+                                <>
+                                  {" · "}
+                                  <a href="/api/download" className="font-semibold text-[#550C18] underline">
+                                    Download update (build {latestBuild})
+                                  </a>
+                                </>
+                              )}
+                          </p>
+                        )}
                         {display.lastSeen ? (
                           <p className="text-xs text-[#3A3A3A]/60">
                             Last seen: {new Date(display.lastSeen).toLocaleString()}
