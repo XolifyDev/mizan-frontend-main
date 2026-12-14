@@ -472,6 +472,7 @@ model TVDisplay {
   lastContentAckAt   DateTime?
   lastSyncRequestedAt DateTime?
   
+  updateEnrollment  TVUpdateEnrollment?
   assignedContent   Content?       @relation("AssignedContent", fields: [assignedContentId], references: [id], onDelete: Cascade)
   masjid            Masjid         @relation(fields: [masjidId], references: [id], onDelete: Cascade)
   Orders            Orders?        @relation(fields: [orderId], references: [id], onDelete: Cascade)
@@ -643,4 +644,15 @@ enum ContentType {
   days_countdown
   taraweeh_timings
   iqamah_timings
+}
+
+
+model TVUpdateEnrollment {
+  displayId            String    @id
+  tokenHash            String
+  approvedBuild        Int?
+  lastNightlyCheckDate String?
+  lastSeen             DateTime?
+  installedBuild       Int?
+  display              TVDisplay @relation(fields: [displayId], references: [id], onDelete: Cascade)
 }

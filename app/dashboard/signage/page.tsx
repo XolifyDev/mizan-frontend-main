@@ -200,6 +200,32 @@ export default function SignagePage() {
     return () => controller.abort();
   }, []);
 
+  const [updateBusy, setUpdateBusy] = useState(false);
+  const [updateMessage, setUpdateMessage] = useState("");
+  const [enrollmentCode, setEnrollmentCode] = useState("");
+
+  async function manageUpdate(displayId: string, action: "approve" | "enroll") {
+    if (action === "enroll" && !window.confirm("Generate a new Device Manager enrollment code? This revokes any existing code.")) return;
+    setUpdateBusy(true);
+    setUpdateMessage("");
+    setEnrollmentCode("");
+    try {
+      const response = await fetch(`/api/mizantv/devices/${encodeURIComponent(displayId)}/updates`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, buildNumber: latestBuild }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Update request failed.");
+      if (action === "enroll") setEnrollmentCode(`${displayId}:${result.token}`);
+      else setUpdateMessage(`Build ${result.approvedBuild} approved. Waiting for the Device Manager to check in.`);
+    } catch (error) {
+      setUpdateMessage(error instanceof Error ? error.message : "Update request failed.");
+    } finally {
+      setUpdateBusy(false);
+    }
+  }
+
   const [templates, setTemplates] = useState<Content[]>([]);
   const [contentItems, setContentItems] = useState<ContentItem[]>([]);
   const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
@@ -565,6 +591,15 @@ export default function SignagePage() {
                 <CardTitle className="text-2xl text-[#2e0c12]">
                   Display Management
                 </CardTitle>
+                {updateMessage && <p role="status" className="text-sm">{updateMessage}</p>}
+                {enrollmentCode && (
+                  <div className="space-y-2">
+                    <Label htmlFor="manager-enrollment">Private enrollment code: paste into Device Manager</Label>
+                    <Input id="manager-enrollment" readOnly value={enrollmentCode} />
+                    <Button size="sm" variant="outline" onClick={() => setEnrollmentCode("")}>Hide code</Button>
+                  </div>
+                )}
+
                 <CardDescription className="text-[#6d5560]">
                   View live device status, edit metadata, and configure each screen.
                 </CardDescription>
@@ -648,6 +683,18 @@ export default function SignagePage() {
                       </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
+                      {display.platform?.toLowerCase() === "android" && (
+                        <>
+                          <Button variant="outline" size="sm" disabled={updateBusy} onClick={() => void manageUpdate(display.id, "enroll")}>
+                            Enroll Device Manager
+                          </Button>
+                          {latestBuild !== null && (
+                            <Button variant="outline" size="sm" disabled={updateBusy} onClick={() => void manageUpdate(display.id, "approve")}>
+                              Approve build {latestBuild}
+                            </Button>
+                          )}
+                        </>
+                      )}
                       <Link
                         href={`/dashboard/tv-displays/signage-config?masjidId=${masjidId}&displayId=${display.id}`}
                       >
