@@ -2,6 +2,8 @@
 
 import { prisma } from "@/lib/db";
 import { revalidatePath } from "next/cache";
+import { getUser } from "./user";
+import { canManageUpdatePilot } from "@/lib/mizantv/update-pilot";
 import { getUserMasjid } from "./masjid";
 
 async function requireMasjidAccess(masjidId?: string) {
@@ -42,7 +44,11 @@ export async function getAllTVDisplays(masjidId: string) {
         createdAt: "desc",
       },
     });
-    return displays;
+    const user = await getUser();
+    return displays.map((display) => ({
+      ...display,
+      canManageUpdatePilot: Boolean(user && canManageUpdatePilot(user.id, display.id)),
+    }));
   } catch (error) {
     console.error("Error fetching TV displays:", error);
     throw new Error("Failed to fetch TV displays");

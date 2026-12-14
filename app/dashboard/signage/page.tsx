@@ -107,6 +107,7 @@ type SignageDisplay = TVDisplay & {
   assignedContentId?: string | null;
   platform?: string | null;
   buildNumber?: string | null;
+  canManageUpdatePilot?: boolean;
   config?: Record<string, unknown> | null;
   lastSeen?: string | Date | null;
   location?: string | null;
@@ -683,7 +684,7 @@ export default function SignagePage() {
                       </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
-                      {display.platform?.toLowerCase() === "android" && (
+                      {display.canManageUpdatePilot && display.platform?.toLowerCase() === "android" && (
                         <>
                           <Button variant="outline" size="sm" disabled={updateBusy} onClick={() => void manageUpdate(display.id, "enroll")}>
                             Enroll Device Manager

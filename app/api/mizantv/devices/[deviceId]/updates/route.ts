@@ -1,3 +1,4 @@
+import { canManageUpdatePilot, isPilotDisplay } from "@/lib/mizantv/update-pilot";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { formatInTimeZone } from "date-fns-tz";
 import { getUser } from "@/lib/actions/user";
@@ -18,7 +19,7 @@ export async function POST(request: Request, { params }: Context) {
     where: { id: deviceId },
     select: { platform: true, masjidId: true, masjid: { select: { ownerId: true, timezone: true } } },
   });
-  if (!device || device.platform?.toLowerCase() !== "android") return reply({ error: "Device unavailable" }, 404);
+  if (!device || !isPilotDisplay(deviceId) || device.platform?.toLowerCase() !== "android") return reply({ error: "Device unavailable" }, 404);
 
   if (body?.action === "poll") {
     const token = /^Bearer ([a-f0-9]{64})$/.exec(request.headers.get("authorization") ?? "")?.[1];
@@ -58,6 +59,7 @@ export async function POST(request: Request, { params }: Context) {
   if (!origin || new URL(request.url).origin !== origin) return reply({ error: "Forbidden origin" }, 403);
   const user = await getUser();
   if (!user) return reply({ error: "Unauthorized" }, 401);
+  if (!canManageUpdatePilot(user.id, deviceId)) return reply({ error: "Forbidden" }, 403);
   const membership = await prisma.masjidMember.findUnique({
     where: { masjidId_userId: { masjidId: device.masjidId, userId: user.id } },
     select: { role: true },

@@ -36,3 +36,8 @@ firmware must be validated before enabling unattended rollout.
 After explicitly approving the warning on the isolated emulator, Android
 reported install success and the installed MizanTV version advanced to 37.
 This verifies the supervised update path, not unattended installation.
+
+The dashboard pilot is off by default. Set server-only
+`MIZAN_UPDATE_PILOT_USER_ID` and `MIZAN_UPDATE_PILOT_DISPLAY_ID`
+to enable it for exactly one authorized masjid owner/admin and one
+Android display. Removing the display setting disables device polling.
